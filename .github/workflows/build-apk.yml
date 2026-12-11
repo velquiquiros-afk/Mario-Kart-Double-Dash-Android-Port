@@ -1,4 +1,4 @@
-name: Build Native C++ Android APK (Gradle)
+name: Build Native C++ Android APK
 
 on:
   push:
@@ -21,19 +21,16 @@ jobs:
           java-version: '17'
           distribution: 'temurin'
 
-       - name: Setup Gradle
-         uses: gradle/actions/setup-gradle@v4
-         with:
-         gradle-version: '8.7'
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.7'
 
       - name: Reparar Wrapper y Compilar APK
         run: |
           gradle wrapper --gradle-version 8.7
           chmod +x gradlew
           ./gradlew assembleDebug --stacktrace
-
-      - name: Build Debug APK
-        run: gradle assembleDebug --stacktrace
 
       - name: Upload APK Artifact
         if: success()
