@@ -11,6 +11,19 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
+      name: Build MKDD Recomp APK (arm64-v8a)
+on:
+  push:
+    branches: [ main, master ]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
       - name: Build DolRecomp and generate C chunks
         run: |
           git clone https://github.com /tmp/DolRecomp
@@ -20,6 +33,39 @@ jobs:
           cp -r /tmp/DolRecomp/src/cpu/* runtime/cpu/
           cp -r /tmp/DolRecomp/src/common/* runtime/common/
           /tmp/DolRecomp/build/dolrecomp --gamecube --cpu gekko --backend c --runtime recompcore --game-id GM4E01 -j$(nproc) main.dol src_recomp
+
+      - name: Setup Android SDK & NDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install NDK and Build-Tools
+        run: sdkmanager "ndk;26.3.11579264" "build-tools;34.0.0" "platforms;android-34"
+
+      - name: Compile libmain.so for arm64-v8a
+        run: |
+          mkdir -p build_cmake apk_out/lib/arm64-v8a
+          cmake -S app/src/main/cpp -B build_cmake \
+            -DCMAKE_TOOLCHAIN_FILE=$ANDROID_HOME/ndk/26.3.11579264/build/cmake/android.toolchain.cmake \
+            -DANDROID_ABI=arm64-v8a \
+            -DANDROID_PLATFORM=android-24 \
+            -DCMAKE_BUILD_TYPE=Release
+          cmake --build build_cmake -j$(nproc)
+          cp build_cmake/libmain.so apk_out/lib/arm64-v8a/
+
+      - name: Package and Sign APK
+        run: |
+          BUILD_TOOLS=$ANDROID_HOME/build-tools/34.0.0
+          PLATFORM=$ANDROID_HOME/platforms/android-34/android.jar
+          $BUILD_TOOLS/aapt package -f -M app/src/main/AndroidManifest.xml -I $PLATFORM -F unsigned.apk apk_out
+          $BUILD_TOOLS/zipalign -f 4 unsigned.apk aligned.apk
+          keytool -genkey -v -keystore debug.keystore -storepass android -alias androiddebugkey -keypass android -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
+          $BUILD_TOOLS/apksigner sign --ks debug.keystore --ks-pass pass:android --out MKDD-Recomp-arm64.apk aligned.apk
+
+      - name: Upload APK Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: MKDD-Recomp-arm64
+          path: MKDD-Recomp-arm64.apk
+
 
       - name: Setup Android SDK & NDK
         uses: android-actions/setup-android@v3
