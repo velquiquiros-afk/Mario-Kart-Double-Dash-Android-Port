@@ -21,18 +21,11 @@ jobs:
           java-version: '17'
           distribution: 'temurin'
 
-      - name: Setup Android SDK & NDK
-        uses: android-actions/setup-android@v3
-        with:
-          packages: >
-            platform-tools
-            platforms;android-34
-            build-tools;34.0.0
-            ndk;26.1.10909125
-
       - name: Compilar C/C++ con CMake (arm64-v8a)
         run: |
-          NDK_PATH="$ANDROID_HOME/ndk/26.1.10909125"
+          NDK_PATH=$(ls -d $ANDROID_HOME/ndk/* | sort -V | tail -n 1)
+          echo "Usando NDK en: $NDK_PATH"
+
           cmake -B build \
             -DCMAKE_TOOLCHAIN_FILE="$NDK_PATH/build/cmake/android.toolchain.cmake" \
             -DANDROID_ABI=arm64-v8a \
@@ -42,8 +35,10 @@ jobs:
 
       - name: Empaquetar y firmar APK
         run: |
-          BUILD_TOOLS="$ANDROID_HOME/build-tools/34.0.0"
-          PLATFORM_JAR="$ANDROID_HOME/platforms/android-34/android.jar"
+          BUILD_TOOLS=$(ls -d $ANDROID_HOME/build-tools/* | sort -V | tail -n 1)
+          PLATFORM_JAR=$(ls $ANDROID_HOME/platforms/android-*/android.jar | sort -V | tail -n 1)
+          echo "Usando Build-Tools: $BUILD_TOOLS"
+          echo "Usando Android JAR: $PLATFORM_JAR"
 
           mkdir -p apk_out/lib/arm64-v8a
           find build -name "*.so" -exec cp {} apk_out/lib/arm64-v8a/ \;
