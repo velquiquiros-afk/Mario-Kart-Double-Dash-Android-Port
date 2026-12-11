@@ -1,27 +1,30 @@
-cmake_minimum_required(VERSION 3.22.1)
-project(mkdd_recomp C CXX)
+cmake_minimum_required(VERSION 3.18.1)
+project(MarioKartDD)
 
 set(CMAKE_C_STANDARD 11)
 set(CMAKE_CXX_STANDARD 17)
-set(CMAKE_C_FLAGS "${CMAKE_C_FLAGS} -O2 -w")
 
-file(GLOB RECOMP_CHUNKS "${CMAKE_SOURCE_DIR}/../../../../src_recomp/generated/chunks/*.c")
+include_directories(${CMAKE_SOURCE_DIR})
+if(EXISTS "${CMAKE_SOURCE_DIR}/src_recomp")
+    include_directories(${CMAKE_SOURCE_DIR}/src_recomp)
+endif()
+if(EXISTS "${CMAKE_SOURCE_DIR}/src_recomp/generated")
+    include_directories(${CMAKE_SOURCE_DIR}/src_recomp/generated)
+endif()
 
-add_library(main SHARED
-    android_main.cpp
-    ${CMAKE_SOURCE_DIR}/../../../../runtime/cpu/cpu.c
-    ${CMAKE_SOURCE_DIR}/../../../../src_recomp/generated/generated.c
-    ${RECOMP_CHUNKS}
-)
+file(GLOB ROOT_SOURCES "${CMAKE_SOURCE_DIR}/*.c" "${CMAKE_SOURCE_DIR}/*.cpp")
+file(GLOB_RECURSE SUB_SOURCES "${CMAKE_SOURCE_DIR}/src_recomp/*.c" "${CMAKE_SOURCE_DIR}/src_recomp/*.cpp")
 
-target_include_directories(main PRIVATE
-    ${CMAKE_SOURCE_DIR}/../../../../runtime
-    ${CMAKE_SOURCE_DIR}/../../../../src_recomp/generated
-)
+set(ALL_SOURCES ${ROOT_SOURCES} ${SUB_SOURCES})
 
-find_library(android-lib android)
+add_library(main SHARED ${ALL_SOURCES})
+
 find_library(log-lib log)
-find_library(gles3-lib GLESv3)
-find_library(egl-lib EGL)
+find_library(android-lib android)
 
-target_link_libraries(main ${android-lib} ${log-lib} ${gles3-lib} ${egl-lib})
+target_link_libraries(main
+    ${log-lib}
+    ${android-lib}
+    EGL
+    GLESv3
+)
