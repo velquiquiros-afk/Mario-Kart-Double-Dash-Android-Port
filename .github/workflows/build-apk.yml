@@ -1,4 +1,5 @@
-name: Build Project Tandem Android APK (arm64-v8a)
+name: Build Android APK
+
 on:
   push:
     branches: [ main, master ]
@@ -7,8 +8,9 @@ on:
 jobs:
   build:
     runs-on: ubuntu-latest
+
     steps:
-      - name: Checkout repository with submodules
+      - name: Checkout repository
         uses: actions/checkout@v4
         with:
           submodules: recursive
@@ -20,14 +22,7 @@ jobs:
           distribution: 'temurin'
 
       - name: Setup Android SDK & NDK
-        run: |
-          yes | $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager --licenses || true
-          $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager "platform-tools" "platforms;android-34" "build-tools;34.0.0" "ndk;26.1.10909125"
-
-
-      - name: Grant execute permission for gradlew
-        working-directory: ./android
-        run: chmod +x gradlew
+        run: yes | $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager --licenses || true
 
       - name: Build Debug APK (arm64-v8a)
         run: |
@@ -42,20 +37,19 @@ jobs:
             BUILD_GRADLE=$(find . -maxdepth 4 -name "build.gradle*" | head -n 1)
             if [ -n "$BUILD_GRADLE" ]; then
               DIR=$(dirname "$BUILD_GRADLE")
-              echo "Encontrado build.gradle en: $DIR (usando gradle del sistema)"
+              echo "Encontrado build.gradle en: $DIR"
               cd "$DIR"
               gradle assembleDebug
             else
-              echo "ERROR: No se encontró ningún proyecto Gradle. Archivos en el repo:"
+              echo "ERROR: No se encontró proyecto Gradle. Estructura del repo:"
               find . -maxdepth 3
               exit 1
             fi
           fi
 
-
-
       - name: Upload APK Artifact
+        if: success()
         uses: actions/upload-artifact@v4
         with:
-          name: Project-Tandem-MKDD-arm64
-          path: "**/build/outputs/apk/**/*.apk"
+          name: app-debug-apk
+          path: "**/*.apk"
