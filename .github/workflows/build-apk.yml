@@ -15,26 +15,43 @@ jobs:
         with:
           submodules: recursive
 
-      - name: Setup JDK 17
-        uses: actions/setup-java@v4
-        with:
-          java-version: '17'
-          distribution: 'temurin'
-
-      - name: Setup Gradle
-        uses: gradle/actions/setup-gradle@v4
-        with:
-          gradle-version: '8.7'
-
-      - name: Reparar Wrapper y Compilar APK
+      - name: Compilar C/C++ con CMake (arm64-v8a)
         run: |
-          gradle wrapper --gradle-version 8.7
-          chmod +x gradlew
-          ./gradlew assembleDebug --stacktrace
+          NDK_PATH=$(ls -d $ANDROID_HOME/ndk/* | sort -V | tail -n 1)
+          echo "Usando NDK: $NDK_PATH"
 
-      - name: Upload APK Artifact
+          cmake -B build \
+            -DCMAKE_TOOLCHAIN_FILE="$NDK_PATH/build/cmake/android.toolchain.cmake" \
+            -DANDROID_ABI=arm64-v8a \
+            -DANDROID_PLATFORM=android-24 \
+            -DCMAKE_BUILD_TYPE=Release
+          cmake --build build -j$(nproc)
+
+      - name: Empaquetar y firmar APK
+        run: |
+          BUILD_TOOLS=$(ls -d $ANDROID_HOME/build-tools/* | sort -V | tail -n 1)
+          PLATFORM_JAR=$(ls $ANDROID_HOME/platforms/android-*/android.jar | sort -V | tail -n 1)
+
+          mkdir -p apk_out/lib/arm64-v8a
+          find build -name "*.so" -exec cp {} apk_out/lib/arm64-v8a/ \;
+
+          $BUILD_TOOLS/aapt2 link \
+            -o apk_out/unaligned.apk \
+            -I "$PLATFORM_JAR" \
+            --manifest AndroidManifest.xml \
+            --auto-add-overlay
+
+          cd apk_out
+          zip -r unaligned.apk lib/
+
+          $BUILD_TOOLS/zipalign -p -f 4 unaligned.apk aligned.apk
+
+          keytool -genkey -v -keystore debug.keystore -storepass android -alias androiddebugkey -keypass android -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
+          $BUILD_TOOLS/apksigner sign --ks debug.keystore --ks-pass pass:android --key-pass pass:android --out MarioKartDD-arm64.apk aligned.apk
+
+      - name: Subir APK generado
         if: success()
         uses: actions/upload-artifact@v4
         with:
-          name: app-debug-apk
-          path: "**/build/outputs/apk/debug/*.apk"
+          name: MarioKartDD-arm64-APK
+          path: "apk_out/MarioKartDD-arm64.apk"
