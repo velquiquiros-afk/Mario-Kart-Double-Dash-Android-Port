@@ -30,8 +30,28 @@ jobs:
         run: chmod +x gradlew
 
       - name: Build Debug APK (arm64-v8a)
-        working-directory: ./android
-        run: ./gradlew assembleDebug
+        run: |
+          GRADLEW_PATH=$(find . -maxdepth 4 -name "gradlew" | head -n 1)
+          if [ -n "$GRADLEW_PATH" ]; then
+            DIR=$(dirname "$GRADLEW_PATH")
+            echo "Encontrado gradlew en: $DIR"
+            cd "$DIR"
+            chmod +x gradlew
+            ./gradlew assembleDebug
+          else
+            BUILD_GRADLE=$(find . -maxdepth 4 -name "build.gradle*" | head -n 1)
+            if [ -n "$BUILD_GRADLE" ]; then
+              DIR=$(dirname "$BUILD_GRADLE")
+              echo "Encontrado build.gradle en: $DIR (usando gradle del sistema)"
+              cd "$DIR"
+              gradle assembleDebug
+            else
+              echo "ERROR: No se encontró ningún proyecto Gradle. Archivos en el repo:"
+              find . -maxdepth 3
+              exit 1
+            fi
+          fi
+
 
 
       - name: Upload APK Artifact
